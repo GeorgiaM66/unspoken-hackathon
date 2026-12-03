@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="light" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0c29a"/><stop offset="1" stop-color="#9d8a6b"/></linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path d="M0 0h1600v1000H0" fill="#554534"/><path d="M42 0h1074v796H42z" fill="#827054"/><path d="M87 0h966v730H87z" fill="url(#light)"/><path d="M126 479q271-206 509-208 261 12 416 166v295H87" fill="#8d8060"/><path d="M87 601q226-150 438-96t528-66v291H87" fill="#69694f"/><path d="M87 660q189-183 392-94 128 68 574-48v224H87" fill="#555b46"/><path d="M87 283h966M363 0v733M702 0v733" stroke="#4e4231" stroke-width="15"/><path d="M1069 0h531v1000h-531z" fill="#514234"/><path d="M1192-26q-115 278 40 703l92 323h278V0z" fill="#66513e"/><path d="M0 762 1600 716v284H0z" fill="#46392e"/><path d="M1193 737q94-86 267-8l90 271h-401z" fill="#69503e"/><path d="M80 957q211-84 358-17l55 60H0z" fill="#78624b"/>
+  <path d="M0 0h1600v1000H0z" filter="url(#grain)" opacity=".16" style="mix-blend-mode:soft-light"/>
+</svg>

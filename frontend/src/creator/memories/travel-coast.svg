@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640">
+<rect x="0" y="0" width="960" height="640" fill="#b9938c"/>
+<circle cx="639" cy="213" r="66" fill="#e0bb90"/>
+<path d="M0 304h960v336H0z" fill="#81867a"/>
+<path d="M0 328q280 20 489 0t471 1v157H0z" fill="#77806f"/>
+<path d="M0 375q173-5 391 108 230 102 569 83v74H0z" fill="#b58e71"/>
+<path d="M0 419 172 477l157 98 246 65H0z" fill="#8a725d"/>
+<path d="M594 319h90m-120 22h148m-130 22h108" fill="none" stroke="#b1a68a" stroke-width="4" stroke-linecap="round"/>
+<defs>
+  <g id="lounge">
+    <path d="M18 83 101 70l15 12-87 15z" fill="#a67f65"/>
+    <path d="m30 67 1 18m47-27 3 18m20-27 1 15" fill="none" stroke="#745548" stroke-width="5" stroke-linecap="round"/>
+    <path d="m28 66 25-23 39-8 12 14-28 20-44 7z" fill="#93654f"/>
+    <path d="m36 62 20-17 34-6 9 10-25 16z" fill="#dfbe98"/>
+    <path d="m16 25 43-8 17 52-44 7z" fill="#9a6e58"/>
+    <path d="m21 29 35-7 14 43-34 7z" fill="#d6ad85"/>
+  </g>
+</defs>
+<g transform="translate(-418 -155) scale(1.2)">
+<use href="#lounge" x="468" y="485"/>
+<use href="#lounge" x="663" y="508"/>
+<g transform="translate(0 18)">
+<path d="M614 540h5v23h-5zm19 0h5v22h-5z" fill="#765849"/>
+<ellipse cx="626" cy="540" rx="25" ry="10" fill="#cfaa83"/>
+<path d="M615 526h22q-1 13-11 13-10 0-11-13z" fill="#777951"/>
+<ellipse cx="626" cy="526" rx="11" ry="4" fill="#e8cfa2"/>
+<ellipse cx="626" cy="526" rx="5" ry="2" fill="#795a43"/>
+<path d="m626 525 5-16 6-3" fill="none" stroke="#f3ddba" stroke-width="3" stroke-linecap="round"/>
+</g>
+</g>
+</svg>

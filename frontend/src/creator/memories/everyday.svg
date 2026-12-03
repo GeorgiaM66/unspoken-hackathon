@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900">
+  <defs>
+    <linearGradient id="light" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0c29a"/><stop offset="1" stop-color="#9d8a6b"/></linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path d="M0 0h720v900H0" fill="#b9a48a"/><path d="M61 0h524v544H61z" fill="#87775d"/><path d="M93 23h455v478H93z" fill="url(#light)"/><path d="M305 21h10v493h-10zM93 269h456v10H93z" fill="#8b765d"/><path d="M0 540 720 461v439H0z" fill="#936b4d"/><path d="M61 550 594 484l81 266-515 116z" fill="#a8805d"/><path d="M155 704 371 617l101 100-204 103z" fill="#dac0a0"/><path d="m280 778 160-80m-180 57 153-75m-176 52 151-73" fill="none" stroke="#a68a70" stroke-width="3"/><ellipse cx="490" cy="591" rx="103" ry="54" fill="#82624d"/><ellipse cx="485" cy="580" rx="98" ry="48" fill="#c5aa8b"/><path d="M548 515q92-20 48 51l-46 13" fill="none" stroke="#bd9d7f" stroke-width="13"/><path d="M416 509q2 86 69 88 64-4 67-88z" fill="#cfb598"/><ellipse cx="484" cy="509" rx="68" ry="28" fill="#d7c1a4"/><ellipse cx="485" cy="509" rx="55" ry="18" fill="#684c3d"/><path d="M552 336q31 66 67 116 27-95 23-153m-21 138q-94-55-110-114 94 11 110 114m1-29q1-72 55-93-3 73-55 93" fill="none" stroke="#746f53" stroke-width="7" stroke-linecap="round"/>
+  <path d="M0 0h720v900H0z" filter="url(#grain)" opacity=".16" style="mix-blend-mode:soft-light"/>
+</svg>

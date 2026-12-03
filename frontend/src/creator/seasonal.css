@@ -1,0 +1,36 @@
+[data-edition="kiroween"] .kiroween-edition-label {
+  display:inline-flex; align-items:center; gap:.25rem; white-space:nowrap;
+  color:#785840; font:500 .68rem/1 var(--sans); letter-spacing:.035em;
+}
+[data-edition="kiroween"] .memory-nav .kiroween-edition-label { color:#e7c8a7; }
+[data-edition="kiroween"] .kiroween-edition-label .seasonal-ghost { width:1.05rem; height:1.05rem; }
+[data-edition="kiroween"] .kiroween-hero-details { position:absolute; inset:0; pointer-events:none; z-index:0; }
+[data-edition="kiroween"] .kiroween-web {
+  position:absolute; top:clamp(5.2rem, 11vh, 8rem); width:clamp(44px, 9vw, 132px);
+  fill:none; stroke:#d9b795; stroke-width:1; opacity:.48;
+}
+[data-edition="kiroween"] .kiroween-web-left { left:clamp(.7rem, 3vw, 3.5rem); }
+[data-edition="kiroween"] .kiroween-web-right { right:clamp(.7rem, 3vw, 3.5rem); transform:scaleX(-1); }
+[data-edition="kiroween"] .kiroween-night { position:absolute; width:clamp(74px, 13vw, 160px); right:13%; top:20%; opacity:.82; }
+@media (max-width:680px) {
+  [data-edition="kiroween"] .kiroween-web { top:6.5rem; }
+  [data-edition="kiroween"] .kiroween-night { top:22%; right:9%; }
+}
+[data-edition="kiroween"] .kiroween-playback {
+  position:absolute; inset:0; display:grid; place-content:center; justify-items:center;
+  gap:12px; padding:16px; text-align:center; background:#211e1c; color:#fff;
+}
+[data-edition="kiroween"] .kiroween-playback video[hidden] { display:none; }
+[data-edition="kiroween"] .kiroween-playback video:not([hidden]) {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
+}
+[data-edition="kiroween"] .kiroween-skip {
+  z-index:1; min-height:32px; border:0; background:transparent; color:#ead4bc;
+  text-decoration:underline; text-underline-offset:3px; cursor:pointer; font:inherit; font-size:.8rem;
+}
+[data-edition="kiroween"] .kiroween-skip:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+[data-edition="kiroween"] .film-playback--horror .kiroween-skip { position:absolute; bottom:12px; right:12px; background:#211e1c; border-radius:4px; }
+[data-edition="kiroween"] .film-playback--glitch .kiroween-playback { background:#211e1c88; backdrop-filter:grayscale(1) blur(2px); }
+[data-edition="kiroween"] .kiroween-friendly-reveal { display:grid; justify-items:center; gap:.4rem; }
+[data-edition="kiroween"] .kiroween-friendly-reveal p { margin:0; }
+[data-edition="kiroween"] .kiroween-friendly-reveal .seasonal-ghost { width:3.5rem; height:3.5rem; }
