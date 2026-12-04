@@ -1,4 +1,4 @@
-"""Phase 2C.2B offline audio contract for the existing composition renderer."""
+"""Build reviewed narration and soundtrack mixes for the composition renderer."""
 from dataclasses import dataclass
 from enum import StrEnum
 import re

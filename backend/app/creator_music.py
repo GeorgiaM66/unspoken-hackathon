@@ -1,4 +1,4 @@
-"""Project-scoped soundtrack choices. No current film renderer consumes these records."""
+"""Manage soundtrack selection, previews, and excerpt review for approved composition inputs."""
 from array import array
 from contextlib import closing, contextmanager
 import hashlib

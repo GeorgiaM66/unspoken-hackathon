@@ -1,4 +1,4 @@
-"""ReferenceGrammarV1 builder, validator, serializer and parser (CP-6A, tasks 1.2, 1.3).
+"""ReferenceGrammarV1 builder, validator, serializer and parser.
 
 Pure functions on plain ``dict`` / ``list`` trees of JSON types.
 """
