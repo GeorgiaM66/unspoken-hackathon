@@ -12,6 +12,12 @@ Unspoken starts with your real experiences. It grounds storytelling in user-prov
 
 Hosted Creator may require authorized credentials. AI availability depends on the session.
 
+## Demo Video
+
+[Watch the full demo on YouTube](https://youtu.be/KABThw6uB2A) · 2:58
+
+[![Unspoken demo video thumbnail](https://i.ytimg.com/vi/KABThw6uB2A/hqdefault.jpg)](https://youtu.be/KABThw6uB2A)
+
 ## Product screenshots
 
 The workflow below follows the Creator interface from gathering memories through making and keeping a film.
