@@ -234,9 +234,9 @@ class AudioChatProvider:
 
 
 class CreatorSpeech:
-    def __init__(self,narrations,principal,provider=None,*,user_cap=110_000,total_cap=275_000):
+    def __init__(self,narrations,principal,provider=None,*,user_cap=110_000,total_cap=275_000,count_cap=4):
         self.narrations,self.principal,self.provider=narrations,principal,provider
-        self.user_cap,self.total_cap=user_cap,total_cap
+        self.user_cap,self.total_cap,self.count_cap=user_cap,total_cap,count_cap
         with narrations._transaction(write=True) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS creator_audio_attempts (
                 project TEXT NOT NULL, request TEXT NOT NULL, principal TEXT NOT NULL, revision INTEGER NOT NULL,
@@ -317,7 +317,7 @@ class CreatorSpeech:
             user,count=db.execute("SELECT COALESCE(SUM(reserved),0),count(*) FROM creator_audio_attempts WHERE principal=?",(self.principal,)).fetchone()
             total=db.execute("SELECT COALESCE(SUM(reserved),0) FROM creator_audio_attempts").fetchone()[0]
             project_count=db.execute("SELECT count(*) FROM creator_audio_attempts WHERE project=?",(pid,)).fetchone()[0]
-            user_cap, count_cap, project_cap = (275_000,5,5) if comparison else (self.user_cap,4,2)
+            user_cap, count_cap, project_cap = (275_000,5,5) if comparison else (self.user_cap,self.count_cap,2)
             if user+RESERVE_MICRO>user_cap or total+RESERVE_MICRO>self.total_cap or count>=count_cap or project_count>=project_cap:
                 raise StoryPlanError("The generation allowance has been reached.")
             if isinstance(self.provider, AudioChatProvider):

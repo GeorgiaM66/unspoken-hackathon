@@ -14,7 +14,7 @@ import re
 from urllib.parse import unquote, urlsplit
 
 from backend.app.creator_ai_workflow import CreatorAIWorkflow, LiveStory, LiveVision, ProviderBusy, ProviderDisabled
-from backend.app.creator_audio_chat import CreatorSpeech
+from backend.app.creator_audio_chat import CreatorSpeech, RESERVE_MICRO
 from backend.app.composition_renderer import read_verified_wav
 from backend.app.creator_narration import CreatorNarrations, FIELDS as NARRATION_FIELDS, MAX_WAV_BODY
 from backend.app.creator_reference import CreatorReferences
@@ -42,6 +42,12 @@ def make_server(projects, port=8765, frontend_ports=(5173, 4173), *, renders=Non
                 soundtrack_catalog=None, narrated_render=False, mixed_media=False, speech_factory=None, reviewed_request=None, release_hash=None, audio_chat_provider=None, private_voice_previews=None, revocation_file=None, hosted_judge=False, hosted_showcases=None):
     hosted_ai = getattr(projects, "hosted_dispatch", None) if hosted_judge and release_hash else None
     hosted_live = hosted_ai is not None and hosted_ai.mode != "off"
+    formal_policy = hosted_ai.policy if hosted_live else None
+    speech_limits = (dict(user_cap=formal_policy.local_speech_limit * RESERVE_MICRO,
+                          total_cap=formal_policy.local_speech_limit * RESERVE_MICRO,
+                          count_cap=formal_policy.local_speech_limit)
+                     if formal_policy else dict(user_cap=165_000 if hosted_live else 110_000))
+    workspace_projects = formal_policy.saved_projects if formal_policy else 8
     narrations = CreatorNarrations(projects)
     narrations.speech_factory = speech_factory
     if audio_chat_provider is not None and not hosted_live and (release_hash is None or reviewed_request is None or reviewed_request[0]!="audio-chat"):
@@ -60,7 +66,7 @@ def make_server(projects, port=8765, frontend_ports=(5173, 4173), *, renders=Non
             elif row[0]!=release_hash:
                 raise ValueError("Controlled Creator database belongs to another principal.")
     speech=CreatorSpeech(narrations,release_hash or "local-creator",audio_chat_provider,
-                        user_cap=165_000 if hosted_live else 110_000)
+                        **speech_limits)
     previews = private_voice_previews or {}
     if previews and release_hash is not None and audio_chat_provider is not None and not hosted_live:
         raise ValueError("This workspace can only use private voice samples in provider-off mode.")
@@ -276,15 +282,18 @@ def make_server(projects, port=8765, frontend_ports=(5173, 4173), *, renders=Non
                     recording = narration_state["audio"] if narration_state else None
                     candidates = speech.current_candidates(ai_state[1],narration_state) if narration_state else []
                     capabilities = ai.state(ai_state[1])
+                    hosted_available = hosted_live and hosted_ai.handles(ai_state[1])
+                    if formal_policy:
+                        hosted_available = hosted_available and hosted_ai.enabled()
                     if hosted_live:
-                        capabilities["hosted_vision_batches"] = hosted_ai.handles(ai_state[1])
-                    if hosted_live and not hosted_ai.handles(ai_state[1]):
+                        capabilities["hosted_vision_batches"] = hosted_available
+                    if hosted_live and not hosted_available:
                         capabilities.update(story_provider=None, vision_provider=None)
                     self.reply(200, dict(capabilities, pacing_enabled=pacing is not None,
                                          speech_recording_available=bool(recording and recording["origin"]=="authorized_ai_voice"),
                                          speech_candidate_available=bool(candidates),
                                          narration_enabled=True, reference_enabled=True, mixed_media_enabled=bool(mixed), provider_preview_only=ai.preview_only,
-                                         speech_enabled=(hosted_ai.handles(ai_state[1]) if hosted_live else
+                                         speech_enabled=(hosted_available if hosted_live else
                                              audio_chat_provider is not None and reviewed_request[:3]==(
                                                  "audio-chat",ai_state[1],projects.get(ai_state[1])["revision"])),
                                          voice_previews_available=bool(previews), local_render_enabled=renders.enabled))
@@ -433,7 +442,7 @@ def make_server(projects, port=8765, frontend_ports=(5173, 4173), *, renders=Non
                     self.reply(413,{"error":"Workspace storage limit reached."})
                     return
                 with closing(sqlite3.connect(projects.database)) as db:
-                    if path=="/api/story-projects" and db.execute("SELECT COUNT(*) FROM projects").fetchone()[0]>=8:
+                    if path=="/api/story-projects" and db.execute("SELECT COUNT(*) FROM projects").fetchone()[0]>=workspace_projects:
                         self.reply(429,{"error":"Workspace project limit reached."})
                         return
                     if path.endswith("/render") and db.execute(
@@ -845,6 +854,16 @@ def main():
     revocation_file = None
     hosted_showcases = {}
     hosted_mode = os.environ.get("UNSPOKEN_HOSTED_AI_MODE", "off")
+    formal_file = os.environ.get("UNSPOKEN_FORMAL_JUDGE_POLICY_FILE")
+    if formal_file is not None and (not hosted_judge or hosted_mode != "judge"):
+        parser.error("Formal policy requires hosted Judge Mode.")
+    formal_policy = None
+    if formal_file is not None:
+        from backend.app.hosted_dispatch import FormalJudgePolicy
+        try:
+            formal_policy = FormalJudgePolicy.load(formal_file)
+        except (OSError, ValueError, TypeError):
+            parser.error("Invalid formal judge policy.")
     hosted_speech = None
     if hosted_mode not in {"off", "pilot", "judge"} or (hosted_mode != "off" and not hosted_judge):
         parser.error("Hosted AI requires an explicitly authorized judge service.")
@@ -893,7 +912,7 @@ def main():
         projects.hosted_dispatch = HostedDispatch(shared/"ai-budget.sqlite3",release_hash,{},
             lambda: hosted_mode != "off" and ready_keys and (shared/"ai-enabled").is_file() and
                     not (shared/"ai-kill").exists() and not revoke.exists(),
-            mode=hosted_mode,pilot=pilot)
+            mode=hosted_mode,pilot=pilot,policy=formal_policy)
         bundled = Path(__file__).resolve().parents[2] / "hosted-media"
         audition_path = os.environ.get("UNSPOKEN_HOSTED_PREVIEW_MANIFEST")
         if not audition_path and (bundled / "voices/manifest.json").is_file():

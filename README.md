@@ -123,6 +123,8 @@ Leave the API key variables listed in [.env.example](.env.example) unset for loc
 
 For optional AI, configure the relevant provider key in the backend process environment and enable only the operation you intend to authorize. The server exposes `--enable-live-story`, `--enable-live-vision`, and `--enable-live-speech` and supports a reviewed-request binding for an exact operation. Run `python -m backend.ui.story_creation_server --help` for the options. Keep credentials out of the frontend. Requests require review and consent. Hosted availability is managed separately.
 
+For a protected hosted installation in Judge Mode, `UNSPOKEN_FORMAL_JUDGE_POLICY_FILE` can point to an absolute, root-owned JSON file protected from non-owner writes. Use integer limits for cumulative workspace reservations in microdollars (`workspace_micro`), paid slots (`paid_slots`), saved projects (`saved_projects`), operation counts (`story_limit`, `vision_limit`, `speech_limit`), local Speech attempts (`local_speech_limit`), and the authorization cutoff in Unix seconds (`expires_at`). The service rejects invalid policies. Omitting the file preserves the conservative defaults. Historical reservations and the shared ceiling continue to apply.
+
 ## Privacy and limitations
 
 - The local server writes the selected media and project data to disk. Keep its database, render output, and any personal uploads outside version control. Optional AI sends the reviewed request to the selected provider on authorization.

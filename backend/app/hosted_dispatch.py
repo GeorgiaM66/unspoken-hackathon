@@ -1,5 +1,8 @@
 """Shared, fail-closed transport reservations for isolated judge workspaces."""
 from contextlib import closing, contextmanager, nullcontext
+from dataclasses import dataclass
+import json
+from pathlib import Path
 import sqlite3
 import time
 import re
@@ -18,15 +21,89 @@ SLOT_CAP = CEILINGS["story"] + 5 * CEILINGS["vision"] + CEILINGS["speech"]
 INPUT_LIMITS = {"story": 7500, "vision": 8000, "speech": 2000}
 
 
+SHARED_CAP = 10_000_000
+MAX_SLOTS = 64
+
+
+@dataclass(frozen=True)
+class FormalJudgePolicy:
+    workspace_micro: int
+    paid_slots: int
+    saved_projects: int
+    story_limit: int
+    vision_limit: int
+    speech_limit: int
+    local_speech_limit: int
+    expires_at: int
+
+    def __post_init__(self):
+        if any(type(value) is not int for value in vars(self).values()):
+            raise ValueError("Formal judge policy requires integer limits.")
+        if not (
+            1 <= self.paid_slots <= MAX_SLOTS
+            and max(8, self.paid_slots) <= self.saved_projects <= MAX_SLOTS
+            and 1 <= self.workspace_micro <= SHARED_CAP
+            and 1 <= self.story_limit <= self.paid_slots + 1
+            and 1 <= self.vision_limit <= 5 * self.paid_slots
+            and 1 <= self.speech_limit <= self.paid_slots
+            and self.speech_limit <= self.local_speech_limit <= self.paid_slots + 2
+            and self.speech_limit * CEILINGS["speech"] + CEILINGS["story"] + CEILINGS["vision"]
+                <= self.workspace_micro
+            and self.local_speech_limit * CEILINGS["speech"] <= SHARED_CAP
+            and 1 <= self.expires_at <= 4_102_444_800
+        ):
+            raise ValueError("Formal judge policy exceeds supported safety bounds.")
+
+    @classmethod
+    def load(cls, filename):
+        path = Path(filename)
+        if not path.is_absolute() or not path.is_file() or path.is_symlink():
+            raise ValueError("Formal judge policy requires an absolute configuration file.")
+        if path.stat().st_uid != 0 or path.stat().st_mode & 0o022:
+            raise ValueError("Formal judge policy must be root-owned and protected from writes.")
+        with path.open("rb") as source:
+            data = source.read(4097)
+        if len(data) > 4096:
+            raise ValueError("Formal judge policy exceeds the configuration size limit.")
+
+        def unique(pairs):
+            values = dict(pairs)
+            if len(values) != len(pairs):
+                raise ValueError("Duplicate formal judge policy field.")
+            return values
+
+        parsed = json.loads(data, object_pairs_hook=unique)
+        if not isinstance(parsed, dict):
+            raise ValueError("Invalid formal judge policy.")
+        return cls(**parsed)
+
+    def contains(self, operation, rows, held):
+        limits = {"story": self.story_limit, "vision": self.vision_limit, "speech": self.speech_limit}
+        counts = {kind: 0 for kind in limits}
+        for existing, count in rows:
+            kind = HostedDispatch.kind(existing.split(":", 1)[0])
+            if kind not in counts:
+                return False
+            counts[kind] += count
+        # Keep enough of the workspace ceiling available for its remaining Speech operations.
+        speech_headroom = max(0, self.speech_limit - counts["speech"] - (operation == "speech"))
+        return (counts[operation] < limits[operation]
+                and held + CEILINGS[operation] + speech_headroom * CEILINGS["speech"] <= self.workspace_micro)
+
+
 class HostedDispatch:
-    def __init__(self, path, principal, pins, enabled, *, mode="off", pilot=None):
-        self.path, self.principal, self.pins, self.enabled = path, principal, pins, enabled
+    def __init__(self, path, principal, pins, enabled, *, mode="off", pilot=None, policy=None):
+        self.path, self.principal, self.pins, self._enabled = path, principal, pins, enabled
+        if policy is not None and (mode != "judge" or not isinstance(policy, FormalJudgePolicy)):
+            raise ValueError("A formal policy is only valid in Judge Mode.")
+        self.policy = policy
         self.mode, self.pilot = mode, pilot
         self.issued = {}
         self.issue_lock = Lock()
         if mode not in {"off", "pilot", "judge"} or (mode == "pilot" and not isinstance(pilot, dict)):
             raise ValueError("Invalid hosted AI authorization mode.")
         with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute("""CREATE TABLE IF NOT EXISTS hosted_ai_attempts (
                 principal TEXT NOT NULL, slot INTEGER NOT NULL CHECK(slot BETWEEN 1 AND 3),
                 operation TEXT NOT NULL, project TEXT NOT NULL, revision INTEGER NOT NULL,
@@ -37,6 +114,35 @@ class HostedDispatch:
             )""")
             db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS hosted_ai_active
                 ON hosted_ai_attempts(principal) WHERE status='in_flight'""")
+            if self.policy is not None and self.policy.paid_slots > 3:
+                self._widen_slots(db)
+                db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS hosted_ai_active
+                    ON hosted_ai_attempts(principal) WHERE status='in_flight'""")
+
+    @staticmethod
+    def _widen_slots(db):
+        definition, = db.execute("SELECT sql FROM sqlite_master WHERE name='hosted_ai_attempts'").fetchone()
+        narrow = "CHECK(slot BETWEEN 1 AND 3)"
+        wide = f"CHECK(slot BETWEEN 1 AND {MAX_SLOTS})"
+        if wide in definition:
+            return
+        if definition.count(narrow) != 1:
+            raise ValueError("Unknown hosted reservation ledger schema.")
+        objects = db.execute("""SELECT type,name FROM sqlite_master
+            WHERE tbl_name='hosted_ai_attempts' AND sql IS NOT NULL AND name<>'hosted_ai_attempts'""").fetchall()
+        if objects != [("index", "hosted_ai_active")]:
+            raise ValueError("Unexpected hosted ledger dependencies.")
+        db.execute("ALTER TABLE hosted_ai_attempts RENAME TO hosted_ai_attempts_before_policy")
+        db.execute(definition.replace(narrow, wide))
+        db.execute("INSERT INTO hosted_ai_attempts SELECT * FROM hosted_ai_attempts_before_policy")
+        for a, b in (("hosted_ai_attempts", "hosted_ai_attempts_before_policy"),
+                     ("hosted_ai_attempts_before_policy", "hosted_ai_attempts")):
+            if db.execute(f"SELECT * FROM {a} EXCEPT SELECT * FROM {b} LIMIT 1").fetchone():
+                raise ValueError("Historical reservations changed during schema update.")
+        db.execute("DROP TABLE hosted_ai_attempts_before_policy")
+
+    def enabled(self):
+        return self._enabled() and (self.policy is None or time.time() < self.policy.expires_at)
 
     def handles(self, project):
         return self.mode == "judge" or (
@@ -135,7 +241,7 @@ class HostedDispatch:
                 db.execute("BEGIN IMMEDIATE")
                 if not self.enabled():
                     raise StoryPlanError("Hosted AI dispatch is disabled.")
-                if db.execute("SELECT COALESCE(SUM(held),0) FROM hosted_ai_attempts").fetchone()[0]+ceiling > 10_000_000:
+                if db.execute("SELECT COALESCE(SUM(held),0) FROM hosted_ai_attempts").fetchone()[0]+ceiling > SHARED_CAP:
                     raise StoryPlanError("The shared AI spending cap has been reached.")
                 if db.execute("SELECT 1 FROM hosted_ai_attempts WHERE principal=? AND created>?",
                               (self.principal, now-2)).fetchone():
@@ -146,7 +252,7 @@ class HostedDispatch:
                     bindings = dict(db.execute("SELECT DISTINCT slot, project FROM hosted_ai_attempts WHERE principal=?",
                                                (self.principal,)))
                     slot = next((number for number, saved in bindings.items() if saved == project), None)
-                    limit = 1 if self.mode == "pilot" else 3
+                    limit = self.policy.paid_slots if self.policy else (1 if self.mode == "pilot" else 3)
                     if slot is None:
                         slot = next((number for number in range(1, limit+1) if number not in bindings), None)
                     if slot is None or slot > limit:
@@ -166,7 +272,12 @@ class HostedDispatch:
                         operation == STORY_RECOVERY or db.execute("""SELECT 1 FROM hosted_ai_attempts
                             WHERE principal=? AND project=? AND operation=?""",
                             (self.principal, project, STORY_RECOVERY)).fetchone()) else 0
-                    if held + ceiling > limit * SLOT_CAP + extra:
+                    if self.policy:
+                        counts = db.execute("""SELECT operation, COUNT(*) FROM hosted_ai_attempts
+                            WHERE principal=? GROUP BY operation""", (self.principal,)).fetchall()
+                        if not self.policy.contains(kind, counts, held):
+                            raise StoryPlanError("The approved workspace or operation allowance has been reached.")
+                    elif held + ceiling > limit * SLOT_CAP + extra:
                         raise StoryPlanError("The workspace AI spending cap has been reached.")
                 if db.execute("""SELECT 1 FROM hosted_ai_attempts
                                  WHERE principal=? AND slot=? AND project<>?""",
@@ -176,6 +287,9 @@ class HostedDispatch:
                            (self.principal,slot,operation,project,revision,digest,provider,model,ceiling,now))
         except sqlite3.IntegrityError:
             raise StoryPlanError("This AI request is already used or another request is active.") from None
+        if self.policy:
+            with self.issue_lock:
+                self.issued.pop(identity, None)
         status = "uncertain"
         try:
             if not self.enabled():
