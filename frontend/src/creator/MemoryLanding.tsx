@@ -17,7 +17,7 @@ const storySteps = [
 const cycleMs = 1800;
 const minimumVisible = 0.5;
 
-type Props = { create: () => void; creating: boolean; error: string };
+type Props = { create: () => void; creating: boolean; error: string; storiesHref?: string };
 
 function InvitationStrips({ tabVisible }: { tabVisible: boolean }) {
   const figure = useRef<HTMLDivElement>(null);
@@ -104,7 +104,7 @@ function FilmShowcase() {
   </section>;
 }
 
-export function MemoryLanding({ create, creating, error }: Props) {
+export function MemoryLanding({ create, creating, error, storiesHref = '#stories' }: Props) {
   const [createSource, setCreateSource] = useState<'hero' | 'invitation' | 'footer'>('hero');
   function startStory(source: typeof createSource) {
     setCreateSource(source);
@@ -333,7 +333,7 @@ export function MemoryLanding({ create, creating, error }: Props) {
       <span>Stories you feel, but rarely tell.</span>
       <nav aria-label="Footer navigation">
         <a href="#explore">Explore films</a>
-        <a href="#stories">My stories</a>
+        <a href={storiesHref}>My stories</a>
         <button type="button" onClick={() => startStory('footer')} disabled={creating}>Create a story <span aria-hidden="true">↗</span></button>
       </nav>
       {error && createSource === 'footer' && <p className="memory-footer-error" role="alert">{error}</p>}

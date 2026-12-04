@@ -15,7 +15,9 @@ function currentScreen(): Screen {
   return route === 'stories' || route === 'explore' || route === 'media' || route === 'workspace' ? route : 'home';
 }
 
-function Header({ screen, onCreate, pending }: { screen: Screen; onCreate: () => void; pending: boolean }) {
+function Header({ screen, onCreate, pending, storiesHref = '#stories' }: {
+  screen: Screen; onCreate: () => void; pending: boolean; storiesHref?: string;
+}) {
   return <header className={screen === 'home' ? 'site-header product-nav over-hero memory-nav' : 'site-header product-nav'}>
     <a className="wordmark" href="#home" aria-label="Unspoken home"><span className="brand-mark" aria-hidden="true" />Unspoken
       {isKiroween && <span className="kiroween-edition-label"><SeasonalGhost />Kiroween Edition</span>}
@@ -23,7 +25,7 @@ function Header({ screen, onCreate, pending }: { screen: Screen; onCreate: () =>
     <nav aria-label="Main navigation">
       <a href="#home" aria-current={screen === 'home' ? 'page' : undefined}>Home</a>
       <a href="#explore" aria-current={screen === 'explore' ? 'page' : undefined}>Explore films</a>
-      <a href="#stories" aria-current={screen === 'stories' ? 'page' : undefined}>My stories</a>
+      <a href={storiesHref} aria-current={screen === 'stories' ? 'page' : undefined}>My stories</a>
       <button className="button primary nav-create" type="button" onClick={onCreate} disabled={pending}
         aria-current={screen.startsWith('create/') ? 'page' : undefined}>Create a story</button>
     </nav>
@@ -252,7 +254,56 @@ function Workspace({ project }: { project: Project }) {
   </section>;
 }
 
+const protectedCreator = '/creator/';
+const protectedStories = '/creator/#stories';
+
+function PublicShowcase() {
+  const [screen, setScreen] = useState(currentScreen);
+  const main = useRef<HTMLElement>(null);
+  const create = () => window.location.assign(protectedCreator);
+  useEffect(() => {
+    function update() {
+      const next = currentScreen();
+      if (next !== 'home' && next !== 'explore') {
+        window.location.replace(protectedCreator + window.location.hash);
+        return;
+      }
+      setScreen(next);
+    }
+    update();
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  useEffect(() => {
+    if (screen === 'explore') {
+      window.scrollTo(0, 0);
+      main.current?.focus({ preventScroll: true });
+    } else if (screen === 'home' && window.location.hash !== '#experience') {
+      window.scrollTo(0, 0);
+    }
+  }, [screen]);
+  if (screen !== 'home' && screen !== 'explore') return null;
+  return <div data-edition={edition}>
+    <a className="skip-link" href="#main-content" onClick={(event) => {
+      event.preventDefault();
+      main.current?.focus();
+    }}>Skip to content</a>
+    <Header screen={screen} onCreate={create} pending={false} storiesHref={protectedStories} />
+    <main ref={main} id="main-content" tabIndex={-1}>
+      {screen === 'home' && <MemoryLanding create={create} creating={false} error="" storiesHref={protectedStories} />}
+      {screen === 'explore' && <Explore onCreate={create} pending={false} />}
+    </main>
+  </div>;
+}
+
 export function CreatorApp() {
+  if (import.meta.env.VITE_UNSPOKEN_PUBLIC_SHOWCASE === '1' && window.location.pathname === '/') {
+    return <PublicShowcase />;
+  }
+  return <ProtectedCreatorApp />;
+}
+
+function ProtectedCreatorApp() {
   const [screen, setScreen] = useState<Screen>(currentScreen);
   const [project, setProject] = useState(sample);
   const [lastStory, setLastStory] = useState(() => window.localStorage.getItem('unspoken-last-story'));
